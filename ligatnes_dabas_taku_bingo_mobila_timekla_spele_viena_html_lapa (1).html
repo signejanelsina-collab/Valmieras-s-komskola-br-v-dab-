@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Līgatnes dabas taku Bingo</title>
+  <style>
+    :root{
+      --bg:#f6f7f3;
+      --card:#ffffff;
+      --ink:#2d3a2e;
+      --accent:#3f7a4f;
+      --accent-2:#2e5b3a;
+      --leaf:#87a878;
+      --brown:#7d5a4f;
+      --muted:#6a766c99;
+      --success:#2e7d32;
+      --danger:#b23b3b;
+      --shadow:0 10px 25px rgba(0,0,0,.08);
+      --radius:16px;
+    }
+
+    html,body{height:100%;}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, Noto Sans;
+      color:var(--ink); background:linear-gradient(180deg, #edf3ea, var(--bg));
+    }
+
+    .wrap{ max-width:960px; margin:0 auto; padding:16px; }
+
+    header{
+      display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      padding:16px; background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+      position:sticky; top:0; z-index:5;
+    }
+    header h1{ font-size: clamp(1.1rem, 1.2rem + 1vw, 1.8rem); margin:0; display:flex; align-items:center; gap:10px; }
+    .leaf{ width:28px; height:28px; background:conic-gradient(from 180deg, var(--leaf), #5e8b6f 60%, var(--leaf)); border-radius: 0 100% 0 100% / 0 100% 0 100%; transform: rotate(45deg); box-shadow: inset 0 0 0 2px #ffffff99, 0 3px 8px #00000022; }
+
+    .controls{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    select, button{
+      appearance:none; border:0; padding:10px 14px; border-radius:12px; background:var(--accent); color:white; font-weight:600; cursor:pointer; box-shadow:var(--shadow);
+    }
+    select{ background:var(--leaf); color:#0e1a10; }
+    .ghost{ background:#e9efe6; color:#102014; }
+    .outline{ background:#fff; color:var(--accent); border:2px solid var(--accent); }
+    .danger{ background:var(--danger); }
+
+    main{ margin:16px 0; display:grid; grid-template-columns: 1fr; gap:16px; }
+
+    .board{
+      background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+      padding:14px; position:relative;
+    }
+
+    .grid{
+      display:grid; gap:10px; width:100%;
+    }
+    .grid[data-size="4"]{ grid-template-columns: repeat(4, 1fr); }
+    .grid[data-size="5"]{ grid-template-columns: repeat(5, 1fr); }
+
+    .cell{
+      min-height:86px; display:flex; align-items:center; justify-content:center; text-align:center; padding:10px;
+      border-radius:14px; border:2px dashed #c9d7c7; background:linear-gradient(180deg, #ffffff, #f6faf4);
+      font-size: clamp(.9rem, .8rem + .5vw, 1rem); position:relative; transition: transform .06s ease, background .3s;
+    }
+    .cell:active{ transform: scale(.99); }
+    .cell .label{ opacity:1; color:#152218; font-weight:600; }
+
+    .cell.done{
+      background:linear-gradient(180deg, #e7f4ea, #d9f2e0); border-color:#a7d3b0;
+    }
+    .cell.done:after{
+      content:"✔"; position:absolute; right:8px; top:6px; font-weight:900; color:var(--success); font-size:18px;
+      filter: drop-shadow(0 1px 0 #fff);
+    }
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1><span class="leaf" aria-hidden="true"></span> Līgatnes dabas taku Bingo</h1>
+      <div class="controls">
+        <label>
+          <select id="sizeSelect" title="Izvēlies laukuma izmēru">
+            <option value="4">4 × 4</option>
+            <option value="5" selected>5 × 5</option>
+          </select>
+        </label>
+        <button id="shuffleBtn" class="ghost">🔀 Jauna kārta</button>
+        <button id="resetBtn" class="danger">♻️ Notīrīt</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="board">
+        <div id="grid" class="grid" data-size="5" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const DEFAULT_TASKS = [
+      "🌳 Atrodi koka zaru, kas veido burtu vai ciparu 🔤",
+      "🦌 Ieraugi stirnu vai tās pēdas 👣",
+      "🐦 Saklausi dzeņa klaudziināšanu un padejo tās ritmā🪵",
+      "🌲 Pieskaries kokam ar īpašu mizas faktūru ✋",
+      "🌿 Saskaiti vismaz 5 dažādu sūnu/ķērpju toņus 🌈",
+      "🌰 Atrodi priedes čiekuru un ozola zīli 🌳",
+      "💀 Pamani mirušu koku (stumbeņi – dabas mājokļi) 🐿",
+      "👃 Sajūti meža smaržu – nosauc 3 aromātus 🍄",
+      "🌳 Atrodi koku ar diviem stumbriem 🌳",
+      "🕳️ Pamani dobumainu koku, pieklauvē un pajautā vai kāds ir mājās?🌳",
+      "🐜 Ieraugi skudrupūzni (nebaksti) un pasmaidi 🏰",
+      "🗺️ Iepazīsti taku karti – atrodi pašreizējo atrašanās vietu 📍",
+      "🕸️ Ieraugi zirnekļa tīklu 👀",
+      "🐾 Ieraudi dzīvnieku pēdas smiltīs vai dubļos 👣",
+      "🦫 Atrodi bebra darbības pēdas (grauzumi, dambis) 🌊",
+      "📸 Atrodi kukaini un uztaisi selfiju ar to! 🐞",
+      "🎶 Saklausi putna dziesmu un apstājies 10 sek. klausīties 🐦",
+      "💧 Izdzer malku ūdens un ieelpo dziļi 3 reizes 😌",
+      "➡️ Sameklē dzīvnieku barotavu vai voljeru norādes zīmi 🦌",
+      "🌲 Saskaiti 3 dažādas koku sugas 🌿",
+      "📸 Uztaisi “brīvdienu selfiju” bez neviena bērna kadrā.",
+      "🎶 Sāc dziedāt dziesmu, kuru skolēniem nekad neuzdrošinātos nodemonstrēt.",
+      "🎩 Samainies ar kolēģi cepurēm vai šallēm uz 1 minūti 😄",
+      "💤 Aizver acis 30 sekundes un izliecies, ka esi “meža SPA” klients.",
+      "🚍 Katru reizi izkāpjot no autobusa, skaļi iesaucies: “Kā man šeit patīk!” 🎉"
+    ];
+
+    const grid = document.getElementById('grid');
+    const sizeSelect = document.getElementById('sizeSelect');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let marked = [];
+
+    function renderBoard(){
+      const size = parseInt(sizeSelect.value);
+      grid.dataset.size=size;
+      grid.innerHTML='';
+      const tasks=[...DEFAULT_TASKS];
+      while(tasks.length<size*size){ tasks.push("Brīvs lauciņš"); }
+      for(let i=0;i<size*size;i++){
+        const cell=document.createElement('div');
+        cell.className='cell'+(marked[i]?' done':'');
+        cell.innerHTML=`<span class="label">${tasks[i]}</span>`;
+        cell.onclick=()=>{ marked[i]=!marked[i]; renderBoard(); };
+        grid.appendChild(cell);
+      }
+    }
+
+    shuffleBtn.onclick=()=>{ marked=[]; renderBoard(); };
+    resetBtn.onclick=()=>{ marked=[]; renderBoard(); };
+    sizeSelect.onchange=()=>{ marked=[]; renderBoard(); };
+
+    renderBoard();
+  </script>
+</body>
+</html>
